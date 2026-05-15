@@ -8,6 +8,8 @@ coverage
 .codex
 .DS_Store
 *.log
+*.tsbuildinfo
+**/*.tsbuildinfo
 .env
 data/*
 !data/.gitkeep

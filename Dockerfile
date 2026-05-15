@@ -10,6 +10,7 @@ FROM deps AS build
 COPY tsconfig.base.json ./
 COPY apps apps
 COPY packages packages
+RUN find . -name '*.tsbuildinfo' -delete
 RUN npm run build
 RUN npm prune --omit=dev
 
