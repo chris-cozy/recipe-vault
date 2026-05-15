@@ -83,6 +83,7 @@ import {
   type InstructionDraft,
   type LibraryLayoutMode
 } from "./formUtils";
+import recipePlaceholder from "./assets/recipe-placeholder.png";
 
 type Tab = "library" | "collections" | "planner" | "add" | "settings";
 
@@ -116,7 +117,7 @@ export function App() {
   const [weeklyPlans, setWeeklyPlans] = useState<WeeklyMealPlan[]>([]);
   const [filters, setFilters] = useState<RecipeQuery>(emptyFilters);
   const [featuredIndex, setFeaturedIndex] = useState(0);
-  const [message, setMessage] = useState("Ready");
+  const [message, setMessage] = useState("Shelf ready");
   const [libraryLayout, setLibraryLayout] = useState<LibraryLayoutMode>(() =>
     typeof window === "undefined" ? "split" : readLibraryLayoutPreference(window.localStorage)
   );
@@ -270,7 +271,7 @@ export function App() {
       <section className="workspace">
         <header className="topbar">
           <div>
-            <p className="eyebrow">Local archive online</p>
+            <p className="eyebrow">Kitchen shelf</p>
             <h1>Recipe Vault</h1>
           </div>
           <div className="status-chip">{message}</div>
@@ -418,7 +419,7 @@ function FeaturedBanner({ recipe, onOpen }: { recipe: RecipeSummary; onOpen: (id
       <img src={resolveImage(recipe.imageUrl)} alt="" />
       <div className="featured-copy">
         <p className="eyebrow">
-          <Sparkles size={16} /> Featured transmission
+          <Sparkles size={16} /> Today's table
         </p>
         <h2>{recipe.name}</h2>
         <p>{recipe.description}</p>
@@ -599,7 +600,7 @@ function MultiSelectField({
 }
 
 function RecipeGrid({ recipes, selectedId, onOpen, onFavorite }: { recipes: RecipeSummary[]; selectedId?: string; onOpen: (id: string) => void; onFavorite: (recipe: RecipeSummary) => void }) {
-  if (!recipes.length) return <div className="empty-state">No matching recipes. Adjust search, tags, or ingredient filters to widen the vault scan.</div>;
+  if (!recipes.length) return <div className="empty-state">No matching recipes. Adjust search, tags, or ingredient filters to widen the recipe shelf.</div>;
   return (
     <section className="recipe-grid">
       {recipes.map((recipe) => (
@@ -638,7 +639,7 @@ function RecipeDetail({ recipe, onFavorite, onDelete }: { recipe: Recipe | null;
   useEffect(() => {
     if (recipe) setServings(recipe.servings);
   }, [recipe?.id, recipe?.servings]);
-  if (!recipe) return <aside className="detail-panel empty-state">Select a recipe to inspect ingredients, steps, serving scaling, and macros.</aside>;
+  if (!recipe) return <aside className="detail-panel empty-state">Select a recipe to view ingredients, steps, serving scaling, and macros.</aside>;
 
   const scaledIngredients = recipe.ingredients.map((ingredient) => scaleIngredient(ingredient, recipe.servings, servings));
   const nutrition = recipeNutritionForServings(recipe, servings);
@@ -648,7 +649,7 @@ function RecipeDetail({ recipe, onFavorite, onDelete }: { recipe: Recipe | null;
       <img className="detail-image" src={resolveImage(recipe.imageUrl)} alt="" />
       <div className="detail-header">
         <div>
-          <p className="eyebrow">{recipe.mealType} protocol</p>
+          <p className="eyebrow">{recipe.mealType} plate</p>
           <h2 id="recipe-detail-title">{recipe.name}</h2>
         </div>
         <div className="detail-actions">
@@ -1080,14 +1081,14 @@ function AddRecipeView({ tags, onCreate }: { tags: Tag[]; onCreate: (input: Reci
     <section className="add-view">
       <div className="tool-panel wide">
         <h2>Add Recipe</h2>
-        <p className="panel-copy">Enter recipe data as structured fields so serving scaling, filtering, and future grocery workflows stay reliable.</p>
+        <p className="panel-copy">Add the details your kitchen shelf needs for serving changes, filtering, and easy planning later.</p>
         {error && <div className="form-error">{error}</div>}
         <form className="recipe-form" onSubmit={handleSubmit}>
           <section className="form-section">
             <h3>Basics</h3>
             <div className="form-grid">
               <Field label="Recipe name">
-                <input required value={basics.name} onChange={(event) => setBasics({ ...basics, name: event.target.value })} placeholder="Neon Noodle Bowl" />
+                <input required value={basics.name} onChange={(event) => setBasics({ ...basics, name: event.target.value })} placeholder="Forest Noodle Bowl" />
               </Field>
               <Field label="Image URL">
                 <input value={basics.imageUrl} onChange={(event) => setBasics({ ...basics, imageUrl: event.target.value })} placeholder="https://..." />
@@ -1170,7 +1171,7 @@ function SettingsView({
     <section className="settings-view">
       <div className="tool-panel">
         <h2>Settings</h2>
-        <p className="panel-copy">Tune browsing behavior and manage canonical tags used across recipes and filters.</p>
+        <p className="panel-copy">Choose how the recipe shelf opens and manage the tags used across recipes and filters.</p>
         <section className="form-section">
           <h3>Library layout</h3>
           <SegmentedControl
@@ -1186,7 +1187,7 @@ function SettingsView({
       </div>
       <div className="tool-panel">
         <h2>Tag Management</h2>
-        <p className="panel-copy">Rename canonical tags or delete tag associations. Renaming to an existing tag merges recipe associations.</p>
+        <p className="panel-copy">Rename tags or remove them from recipes. Renaming to an existing tag merges their recipe lists.</p>
         <div className="tag-management-list">
           {tags.length === 0 && <div className="empty-state">No tags yet. Tags appear here after recipes are created.</div>}
           {tags.map((tag) => (
@@ -1483,7 +1484,7 @@ function removeDraftById<T extends { id: string }>(items: T[], id: string): T[] 
 }
 
 function resolveImage(imageUrl?: string) {
-  if (!imageUrl) return "https://images.unsplash.com/photo-1495521821757-a1efb6729352?auto=format&fit=crop&w=1200&q=80";
+  if (!imageUrl) return recipePlaceholder;
   return imageUrl.startsWith("/uploads") ? `${apiBase}${imageUrl}` : imageUrl;
 }
 

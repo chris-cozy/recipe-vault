@@ -1,6 +1,6 @@
 # Recipe Vault
 
-A local-only personal recipe manager with a retro-futurism interface, a React client, a local Fastify API, and SQLite persistence.
+A local-only personal recipe manager with a storybook-inspired interface, a React client, a local Fastify API, and SQLite persistence.
 
 ## Structure
 
