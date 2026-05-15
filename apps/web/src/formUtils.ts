@@ -2,9 +2,11 @@ import type { FilterMatchMode, Ingredient, RecipeSort, RecipeSummary } from "@re
 import { normalizeTagKey, normalizeTagName, weekDateRange } from "@recipe-vault/shared";
 
 export type LibraryLayoutMode = "split" | "modal";
+export type ThemeMode = "light" | "dark";
 
 export const libraryLayoutPreferenceKey = "recipe-vault.libraryLayout";
 export const filterPanelPreferenceKey = "recipe-vault.filtersExpanded";
+export const themePreferenceKey = "recipe-vault.theme";
 
 export interface IngredientDraft {
   id: string;
@@ -40,6 +42,15 @@ export function readFilterPanelPreference(storage: Pick<StorageLike, "getItem"> 
 
 export function writeFilterPanelPreference(storage: Pick<StorageLike, "setItem"> | undefined, expanded: boolean) {
   storage?.setItem(filterPanelPreferenceKey, String(expanded));
+}
+
+export function readThemePreference(storage: Pick<StorageLike, "getItem"> | undefined): ThemeMode {
+  const value = storage?.getItem(themePreferenceKey);
+  return value === "dark" || value === "light" ? value : "light";
+}
+
+export function writeThemePreference(storage: Pick<StorageLike, "setItem"> | undefined, mode: ThemeMode) {
+  storage?.setItem(themePreferenceKey, mode);
 }
 
 export function createIngredientDraft(overrides: Partial<IngredientDraft> = {}): IngredientDraft {

@@ -14,10 +14,13 @@ import {
   pruneInvalidFilters,
   readFilterPanelPreference,
   readLibraryLayoutPreference,
+  readThemePreference,
   removeFilterChip,
   sortRecipeSummaries,
+  themePreferenceKey,
   writeFilterPanelPreference,
-  writeLibraryLayoutPreference
+  writeLibraryLayoutPreference,
+  writeThemePreference
 } from "./formUtils";
 
 describe("form utilities", () => {
@@ -72,6 +75,21 @@ describe("form utilities", () => {
     writeFilterPanelPreference(storage, false);
     expect(values.get(filterPanelPreferenceKey)).toBe("false");
     expect(readFilterPanelPreference(storage)).toBe(false);
+  });
+
+  it("defaults and persists the theme preference", () => {
+    const values = new Map<string, string>();
+    const storage = {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => values.set(key, value)
+    };
+
+    expect(readThemePreference(storage)).toBe("light");
+    writeThemePreference(storage, "dark");
+    expect(values.get(themePreferenceKey)).toBe("dark");
+    expect(readThemePreference(storage)).toBe("dark");
+    values.set(themePreferenceKey, "sepia");
+    expect(readThemePreference(storage)).toBe("light");
   });
 
   it("adds creatable tags without casing duplicates", () => {

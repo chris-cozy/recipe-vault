@@ -751,8 +751,8 @@ function matchesFilters(recipe: RecipeSummary, filters: RecipeFilters): boolean 
   const ingredientMode = filters.ingredientMatchMode ?? "or";
   if (filters.search && !text.includes(filters.search.toLowerCase())) return false;
   if (filters.favorite && !recipe.favorite) return false;
-  if (filters.mealTypes?.length && !filters.mealTypes.includes(recipe.mealType)) return false;
-  if (filters.cuisines?.length && !filters.cuisines.includes(recipe.cuisine)) return false;
+  if (filters.mealTypes?.length && !filters.mealTypes.some((mealType) => commaList(recipe.mealType).includes(mealType))) return false;
+  if (filters.cuisines?.length && !filters.cuisines.some((cuisine) => commaList(recipe.cuisine).includes(cuisine))) return false;
   if (filters.tags?.length) {
     const selectedTags = filters.tags.map(normalizeTagKey);
     const matches = (tag: string) => recipeTags.includes(tag);
@@ -765,6 +765,13 @@ function matchesFilters(recipe: RecipeSummary, filters: RecipeFilters): boolean 
   }
   if (filters.excludeIngredients?.length && filters.excludeIngredients.some((term) => ingredientText.includes(term.toLowerCase()))) return false;
   return true;
+}
+
+function commaList(value: string): string[] {
+  return value
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
 }
 
 function sortRecipes(recipes: RecipeSummary[], sort: RecipeSort): RecipeSummary[] {

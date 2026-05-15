@@ -9,18 +9,21 @@ import {
   ImagePlus,
   LibraryBig,
   ListPlus,
+  Moon,
   PanelRightOpen,
+  Pencil,
   Plus,
   Search,
   Settings,
   SlidersHorizontal,
   Sparkles,
   Star,
+  Sun,
   Tags,
   Trash2,
   X
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import type {
   Collection,
   CustomDayTemplate,
@@ -69,18 +72,20 @@ import {
   createIngredientDraft,
   createInstructionDraft,
   filterToggleLabel,
-  ingredientDraftsToInput,
   instructionDraftsToInput,
   moveItem,
   pruneInvalidFilters,
   readFilterPanelPreference,
   readLibraryLayoutPreference,
+  readThemePreference,
   removeFilterChip,
   writeFilterPanelPreference,
   writeLibraryLayoutPreference,
+  writeThemePreference,
   type IngredientDraft,
   type InstructionDraft,
-  type LibraryLayoutMode
+  type LibraryLayoutMode,
+  type ThemeMode
 } from "./formUtils";
 import recipePlaceholder from "./assets/recipe-placeholder.png";
 
@@ -121,9 +126,11 @@ export function App() {
   const [libraryLayout, setLibraryLayout] = useState<LibraryLayoutMode>(() =>
     typeof window === "undefined" ? "split" : readLibraryLayoutPreference(window.localStorage)
   );
+  const [themeMode, setThemeMode] = useState<ThemeMode>(() => (typeof window === "undefined" ? "light" : readThemePreference(window.localStorage)));
   const [filtersExpanded, setFiltersExpanded] = useState(() => (typeof window === "undefined" ? true : readFilterPanelPreference(window.localStorage)));
   const [detailModalOpen, setDetailModalOpen] = useState(false);
   const [confirmation, setConfirmation] = useState<ConfirmationState | null>(null);
+  const [editingRecipe, setEditingRecipe] = useState<Recipe | null>(null);
 
   useEffect(() => {
     void refreshRecipes(filters);
@@ -143,6 +150,12 @@ export function App() {
     writeLibraryLayoutPreference(window.localStorage, libraryLayout);
     if (libraryLayout === "split") setDetailModalOpen(false);
   }, [libraryLayout]);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = themeMode;
+    document.documentElement.style.colorScheme = themeMode;
+    writeThemePreference(window.localStorage, themeMode);
+  }, [themeMode]);
 
   useEffect(() => {
     writeFilterPanelPreference(window.localStorage, filtersExpanded);
@@ -239,8 +252,25 @@ export function App() {
     const recipe = await createRecipe(input);
     const finalRecipe = file ? await uploadRecipeImage(recipe.id, file) : recipe;
     setSelectedRecipe(finalRecipe);
+    setEditingRecipe(null);
     setTab("library");
     await refreshAll();
+  }
+
+  async function handleRecipeUpdated(id: string, input: RecipeInput, file?: File) {
+    const recipe = await updateRecipe(id, input);
+    const finalRecipe = file ? await uploadRecipeImage(recipe.id, file) : recipe;
+    setSelectedRecipe(finalRecipe);
+    setEditingRecipe(null);
+    setDetailModalOpen(false);
+    setTab("library");
+    await refreshAll();
+  }
+
+  function startEditingRecipe(recipe: Recipe) {
+    setEditingRecipe(recipe);
+    setDetailModalOpen(false);
+    setTab("add");
   }
 
   return (
@@ -258,7 +288,14 @@ export function App() {
         <NavButton active={tab === "planner"} title="Meal planner" onClick={() => setTab("planner")}>
           <CalendarDays size={20} />
         </NavButton>
-        <NavButton active={tab === "add"} title="Add recipe" onClick={() => setTab("add")}>
+        <NavButton
+          active={tab === "add"}
+          title="Add recipe"
+          onClick={() => {
+            setEditingRecipe(null);
+            setTab("add");
+          }}
+        >
           <Plus size={20} />
         </NavButton>
         <NavButton active={tab === "settings"} title="Settings" onClick={() => setTab("settings")}>
@@ -282,10 +319,10 @@ export function App() {
                 <FilterBar filters={filters} options={filterOptions} expanded={filtersExpanded} onExpandedChange={setFiltersExpanded} onChange={setFilters} />
                 <RecipeGrid recipes={recipes} selectedId={selectedRecipe?.id} onOpen={openRecipe} onFavorite={toggleFavorite} />
               </section>
-              {libraryLayout === "split" && <RecipeDetail recipe={selectedRecipe} onFavorite={toggleFavorite} onDelete={handleDeleteRecipe} />}
+              {libraryLayout === "split" && <RecipeDetail recipe={selectedRecipe} onFavorite={toggleFavorite} onEdit={startEditingRecipe} onDelete={handleDeleteRecipe} />}
             </div>
             {libraryLayout === "modal" && detailModalOpen && selectedRecipe && (
-              <RecipeDetailModal recipe={selectedRecipe} onClose={() => setDetailModalOpen(false)} onFavorite={toggleFavorite} onDelete={handleDeleteRecipe} />
+              <RecipeDetailModal recipe={selectedRecipe} onClose={() => setDetailModalOpen(false)} onFavorite={toggleFavorite} onEdit={startEditingRecipe} onDelete={handleDeleteRecipe} />
             )}
           </>
         )}
@@ -371,13 +408,27 @@ export function App() {
           />
         )}
 
-        {tab === "add" && <AddRecipeView tags={tags} onCreate={handleRecipeCreated} />}
+        {tab === "add" && (
+          <AddRecipeView
+            tags={tags}
+            recipes={recipes}
+            recipe={editingRecipe}
+            onCancelEdit={() => {
+              setEditingRecipe(null);
+              setTab("library");
+            }}
+            onCreate={handleRecipeCreated}
+            onUpdate={handleRecipeUpdated}
+          />
+        )}
 
         {tab === "settings" && (
           <SettingsView
             layout={libraryLayout}
+            theme={themeMode}
             tags={tags}
             onLayoutChange={setLibraryLayout}
+            onThemeChange={setThemeMode}
             onRenameTag={async (id, name) => {
               await renameTag(id, name);
               await refreshAll();
@@ -631,7 +682,17 @@ function RecipeGrid({ recipes, selectedId, onOpen, onFavorite }: { recipes: Reci
   );
 }
 
-function RecipeDetail({ recipe, onFavorite, onDelete }: { recipe: Recipe | null; onFavorite: (recipe: Recipe) => void; onDelete?: (recipe: Recipe) => void }) {
+function RecipeDetail({
+  recipe,
+  onFavorite,
+  onEdit,
+  onDelete
+}: {
+  recipe: Recipe | null;
+  onFavorite: (recipe: Recipe) => void;
+  onEdit: (recipe: Recipe) => void;
+  onDelete?: (recipe: Recipe) => void;
+}) {
   const [servings, setServings] = useState(1);
   useEffect(() => {
     if (recipe) setServings(recipe.servings);
@@ -653,6 +714,9 @@ function RecipeDetail({ recipe, onFavorite, onDelete }: { recipe: Recipe | null;
           <button className={recipe.favorite ? "icon-button favorite" : "icon-button"} onClick={() => onFavorite(recipe)} title="Toggle favorite">
             <Heart size={20} fill={recipe.favorite ? "currentColor" : "none"} />
           </button>
+          <button className="icon-button" onClick={() => onEdit(recipe)} title="Edit recipe">
+            <Pencil size={18} />
+          </button>
           {onDelete && (
             <button className="icon-button danger" onClick={() => onDelete(recipe)} title="Delete recipe">
               <Trash2 size={18} />
@@ -671,29 +735,55 @@ function RecipeDetail({ recipe, onFavorite, onDelete }: { recipe: Recipe | null;
         <input min="1" step="1" type="number" value={servings} onChange={(event) => setServings(Number(event.target.value) || 1)} />
       </label>
       <MacroGrid nutrition={nutrition} />
-      <h3>Ingredients</h3>
-      <ul className="ingredient-list">
-        {scaledIngredients.map((ingredient) => (
-          <li key={ingredient.id}>
-            <span>
-              {formatNumber(ingredient.quantity)} {ingredient.unit}
-            </span>
-            <strong>{ingredient.name}</strong>
-            {ingredient.notes && <em>{ingredient.notes}</em>}
-          </li>
-        ))}
-      </ul>
-      <h3>Instructions</h3>
-      <ol className="instruction-list">
-        {recipe.instructions.map((step) => (
-          <li key={step.id}>{step.text}</li>
-        ))}
-      </ol>
+      <div className="recipe-method-grid">
+        <section className="recipe-method-section">
+          <div className="section-heading compact-heading">
+            <h3>Ingredients</h3>
+            <span className="count-chip">{scaledIngredients.length} items</span>
+          </div>
+          <ul className="ingredient-list">
+            {scaledIngredients.map((ingredient) => (
+              <li key={ingredient.id}>
+                <span>
+                  {formatNumber(ingredient.quantity)} {ingredient.unit}
+                </span>
+                <strong>{ingredient.name}</strong>
+                {ingredient.notes && <em>{ingredient.notes}</em>}
+              </li>
+            ))}
+          </ul>
+        </section>
+        <section className="recipe-method-section">
+          <div className="section-heading compact-heading">
+            <h3>Instructions</h3>
+            <span className="count-chip">{recipe.instructions.length} steps</span>
+          </div>
+          <ol className="instruction-list">
+            {recipe.instructions.map((step) => (
+              <li key={step.id}>
+                <span>{step.text}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      </div>
     </aside>
   );
 }
 
-function RecipeDetailModal({ recipe, onClose, onFavorite, onDelete }: { recipe: Recipe; onClose: () => void; onFavorite: (recipe: Recipe) => void; onDelete: (recipe: Recipe) => void }) {
+function RecipeDetailModal({
+  recipe,
+  onClose,
+  onFavorite,
+  onEdit,
+  onDelete
+}: {
+  recipe: Recipe;
+  onClose: () => void;
+  onFavorite: (recipe: Recipe) => void;
+  onEdit: (recipe: Recipe) => void;
+  onDelete: (recipe: Recipe) => void;
+}) {
   const modalRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
@@ -713,7 +803,7 @@ function RecipeDetailModal({ recipe, onClose, onFavorite, onDelete }: { recipe: 
         <button className="modal-close icon-button" onClick={onClose} title="Close recipe details">
           <X size={20} />
         </button>
-        <RecipeDetail recipe={recipe} onFavorite={onFavorite} onDelete={onDelete} />
+        <RecipeDetail recipe={recipe} onFavorite={onFavorite} onEdit={onEdit} onDelete={onDelete} />
       </div>
     </div>
   );
@@ -1046,19 +1136,49 @@ function PlannerView({
   );
 }
 
-function AddRecipeView({ tags, onCreate }: { tags: Tag[]; onCreate: (input: RecipeInput, file?: File) => Promise<void> }) {
-  const [basics, setBasics] = useState({ name: "", imageUrl: "", description: "", servings: "4", cookTimeMinutes: "30", mealType: "Dinner", cuisine: "American", rating: "4.5" });
-  const [selectedTags, setSelectedTags] = useState<string[]>([]);
-  const [ingredients, setIngredients] = useState<IngredientDraft[]>([createIngredientDraft({ unit: "cup" })]);
-  const [steps, setSteps] = useState<InstructionDraft[]>([createInstructionDraft()]);
-  const [nutrition, setNutrition] = useState<Nutrition>({});
-  const [favorite, setFavorite] = useState(false);
+function AddRecipeView({
+  tags,
+  recipes,
+  recipe,
+  onCancelEdit,
+  onCreate,
+  onUpdate
+}: {
+  tags: Tag[];
+  recipes: RecipeSummary[];
+  recipe: Recipe | null;
+  onCancelEdit: () => void;
+  onCreate: (input: RecipeInput, file?: File) => Promise<void>;
+  onUpdate: (id: string, input: RecipeInput, file?: File) => Promise<void>;
+}) {
+  const [basics, setBasics] = useState(() => recipeBasicsDraft(recipe));
+  const [selectedMealTypes, setSelectedMealTypes] = useState<string[]>(() => parseMealTypeList(recipe?.mealType ?? "Dinner"));
+  const [selectedCuisines, setSelectedCuisines] = useState<string[]>(() => parseCuisineList(recipe?.cuisine ?? "American"));
+  const [selectedTags, setSelectedTags] = useState<string[]>(() => recipe?.tags ?? []);
+  const [ingredients, setIngredients] = useState<IngredientDraft[]>(() => recipeIngredientDrafts(recipe));
+  const [steps, setSteps] = useState<InstructionDraft[]>(() => recipeInstructionDrafts(recipe));
+  const [nutrition, setNutrition] = useState<Nutrition>(() => recipe?.nutrition ?? {});
+  const [favorite, setFavorite] = useState(() => recipe?.favorite ?? false);
   const [file, setFile] = useState<File | undefined>();
   const [error, setError] = useState("");
+  const isEditing = Boolean(recipe);
+
+  useEffect(() => {
+    setBasics(recipeBasicsDraft(recipe));
+    setSelectedMealTypes(parseMealTypeList(recipe?.mealType ?? "Dinner"));
+    setSelectedCuisines(parseCuisineList(recipe?.cuisine ?? "American"));
+    setSelectedTags(recipe?.tags ?? []);
+    setIngredients(recipeIngredientDrafts(recipe));
+    setSteps(recipeInstructionDrafts(recipe));
+    setNutrition(recipe?.nutrition ?? {});
+    setFavorite(recipe?.favorite ?? false);
+    setFile(undefined);
+    setError("");
+  }, [recipe?.id]);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const inputIngredients = ingredientDraftsToInput(ingredients);
+    const inputIngredients = ingredientsToRecipeInput(ingredients, recipe);
     const inputInstructions = instructionDraftsToInput(steps);
     const servings = Number(basics.servings);
     const cookTimeMinutes = Number(basics.cookTimeMinutes);
@@ -1066,31 +1186,41 @@ function AddRecipeView({ tags, onCreate }: { tags: Tag[]; onCreate: (input: Reci
     const validationError = validateRecipeForm({ name: basics.name, description: basics.description, servings, cookTimeMinutes, ingredients: inputIngredients.length, instructions: inputInstructions.length });
     if (validationError) return setError(validationError);
     setError("");
-    await onCreate(
-      {
-        name: basics.name.trim(),
-        imageUrl: basics.imageUrl.trim() || undefined,
-        description: basics.description.trim(),
-        ingredients: inputIngredients,
-        instructions: inputInstructions,
-        servings,
-        cookTimeMinutes,
-        mealType: basics.mealType.trim() || "Dinner",
-        cuisine: basics.cuisine.trim() || "American",
-        tags: selectedTags,
-        rating: Number.isFinite(rating) ? rating : 0,
-        favorite,
-        nutrition
-      },
-      file
-    );
+    const input = {
+      name: basics.name.trim(),
+      imageUrl: basics.imageUrl.trim() || undefined,
+      description: basics.description.trim(),
+      ingredients: inputIngredients,
+      instructions: inputInstructions,
+      servings,
+      cookTimeMinutes,
+      mealType: formatMealTypeList(selectedMealTypes),
+      cuisine: formatCuisineList(selectedCuisines),
+      tags: selectedTags,
+      rating: Number.isFinite(rating) ? rating : 0,
+      favorite,
+      nutrition
+    };
+    if (recipe) await onUpdate(recipe.id, input, file);
+    else await onCreate(input, file);
   }
 
   return (
     <section className="add-view">
       <div className="tool-panel wide">
-        <h2>Add Recipe</h2>
-        <p className="panel-copy">Add the details your kitchen shelf needs for serving changes, filtering, and easy planning later.</p>
+        <div className="section-heading compact-heading">
+          <div>
+            <h2>{isEditing ? "Edit Recipe" : "Add Recipe"}</h2>
+            <p className="panel-copy">
+              {isEditing ? "Update the recipe details, ingredients, steps, tags, image, and macro values." : "Add the details your kitchen shelf needs for serving changes, filtering, and easy planning later."}
+            </p>
+          </div>
+          {isEditing && (
+            <button className="secondary-button" type="button" onClick={onCancelEdit}>
+              Cancel edit
+            </button>
+          )}
+        </div>
         {error && <div className="form-error">{error}</div>}
         <form className="recipe-form" onSubmit={handleSubmit}>
           <section className="form-section">
@@ -1102,11 +1232,23 @@ function AddRecipeView({ tags, onCreate }: { tags: Tag[]; onCreate: (input: Reci
               <Field label="Image URL">
                 <input value={basics.imageUrl} onChange={(event) => setBasics({ ...basics, imageUrl: event.target.value })} placeholder="https://..." />
               </Field>
-              <Field label="Meal type">
-                <input value={basics.mealType} onChange={(event) => setBasics({ ...basics, mealType: event.target.value })} placeholder="Dinner" />
+              <Field label="Meal types">
+                <CreatableTagInput
+                  availableTags={mealTypeOptions(recipes)}
+                  value={selectedMealTypes}
+                  onChange={setSelectedMealTypes}
+                  placeholder="Type meal type and add"
+                  buttonLabel="Add type"
+                />
               </Field>
-              <Field label="Cuisine">
-                <input value={basics.cuisine} onChange={(event) => setBasics({ ...basics, cuisine: event.target.value })} placeholder="Japanese-inspired" />
+              <Field label="Cuisines">
+                <CreatableTagInput
+                  availableTags={cuisineOptions(recipes)}
+                  value={selectedCuisines}
+                  onChange={setSelectedCuisines}
+                  placeholder="Type cuisine and add"
+                  buttonLabel="Add cuisine"
+                />
               </Field>
               <Field label="Servings">
                 <input type="number" min="1" value={basics.servings} onChange={(event) => setBasics({ ...basics, servings: event.target.value })} />
@@ -1127,7 +1269,7 @@ function AddRecipeView({ tags, onCreate }: { tags: Tag[]; onCreate: (input: Reci
             <Field label="Local image upload">
               <label className="file-control">
                 <ImagePlus size={18} />
-                <span>{file?.name ?? "Choose image file"}</span>
+                <span>{file?.name ?? (isEditing ? "Choose replacement image file" : "Choose image file")}</span>
                 <input type="file" accept="image/*" onChange={(event) => setFile(event.target.files?.[0])} />
               </label>
             </Field>
@@ -1149,7 +1291,7 @@ function AddRecipeView({ tags, onCreate }: { tags: Tag[]; onCreate: (input: Reci
             Favorite
           </label>
           <button type="submit">
-            <Plus size={17} /> Add recipe
+            {isEditing ? <Pencil size={17} /> : <Plus size={17} />} {isEditing ? "Save recipe" : "Add recipe"}
           </button>
         </form>
       </div>
@@ -1159,14 +1301,18 @@ function AddRecipeView({ tags, onCreate }: { tags: Tag[]; onCreate: (input: Reci
 
 function SettingsView({
   layout,
+  theme,
   tags,
   onLayoutChange,
+  onThemeChange,
   onRenameTag,
   onDeleteTag
 }: {
   layout: LibraryLayoutMode;
+  theme: ThemeMode;
   tags: Tag[];
   onLayoutChange: (layout: LibraryLayoutMode) => void;
+  onThemeChange: (theme: ThemeMode) => void;
   onRenameTag: (id: string, name: string) => Promise<void>;
   onDeleteTag: (tag: Tag) => void;
 }) {
@@ -1181,6 +1327,18 @@ function SettingsView({
       <div className="tool-panel">
         <h2>Settings</h2>
         <p className="panel-copy">Choose how the recipe shelf opens and manage the tags used across recipes and filters.</p>
+        <section className="form-section">
+          <h3>Theme</h3>
+          <SegmentedControl
+            label="Color theme"
+            value={theme}
+            options={[
+              { value: "light", label: "Light", icon: <Sun size={16} /> },
+              { value: "dark", label: "Dark", icon: <Moon size={16} /> }
+            ]}
+            onChange={onThemeChange}
+          />
+        </section>
         <section className="form-section">
           <h3>Library layout</h3>
           <SegmentedControl
@@ -1387,8 +1545,21 @@ function RecipeSelect({ label, value, recipes, onChange }: { label: string; valu
   );
 }
 
-function CreatableTagInput({ availableTags, value, onChange }: { availableTags: string[]; value: string[]; onChange: (value: string[]) => void }) {
+function CreatableTagInput({
+  availableTags,
+  value,
+  placeholder = "Type tag and add",
+  buttonLabel = "Add tag",
+  onChange
+}: {
+  availableTags: string[];
+  value: string[];
+  placeholder?: string;
+  buttonLabel?: string;
+  onChange: (value: string[]) => void;
+}) {
   const [draft, setDraft] = useState("");
+  const listId = useId();
   const suggestions = availableTags.filter((tag) => !value.some((selected) => normalizeTagKey(selected) === normalizeTagKey(tag)));
   function addTag(tag: string) {
     const next = addCreatableTag(value, tag);
@@ -1406,14 +1577,14 @@ function CreatableTagInput({ availableTags, value, onChange }: { availableTags: 
         ))}
       </div>
       <div className="tag-entry-row">
-        <input value={draft} list="available-tags" onChange={(event) => setDraft(event.target.value)} placeholder="Type tag and add" />
-        <datalist id="available-tags">
+        <input value={draft} list={listId} onChange={(event) => setDraft(event.target.value)} placeholder={placeholder} />
+        <datalist id={listId}>
           {suggestions.map((tag) => (
             <option key={tag} value={tag} />
           ))}
         </datalist>
         <button type="button" onClick={() => addTag(draft)} disabled={!draft.trim()}>
-          Add tag
+          {buttonLabel}
         </button>
       </div>
     </div>
@@ -1466,11 +1637,87 @@ function ConfirmationModal({ confirmation, onClose }: { confirmation: Confirmati
 
 function collectFilterOptions(recipes: RecipeSummary[], tags: Tag[]) {
   return {
-    mealTypes: unique(recipes.map((recipe) => recipe.mealType)),
-    cuisines: unique(recipes.map((recipe) => recipe.cuisine)),
+    mealTypes: mealTypeOptions(recipes),
+    cuisines: cuisineOptions(recipes),
     tags: tags.map((tag) => tag.name),
     ingredients: unique(recipes.flatMap((recipe) => recipe.ingredientNames))
   };
+}
+
+function mealTypeOptions(recipes: Pick<RecipeSummary, "mealType">[]): string[] {
+  return unique([...recipes.flatMap((recipe) => parseMealTypeList(recipe.mealType)), "Breakfast", "Lunch", "Dinner", "Snack", "Dessert"]);
+}
+
+function parseMealTypeList(value: string): string[] {
+  return unique(value.split(",").map((item) => item.trim()).filter(Boolean));
+}
+
+function formatMealTypeList(value: string[]): string {
+  return unique(value).join(", ") || "Dinner";
+}
+
+function cuisineOptions(recipes: Pick<RecipeSummary, "cuisine">[]): string[] {
+  return unique([...recipes.flatMap((recipe) => parseCuisineList(recipe.cuisine)), "American", "Mediterranean", "Japanese-inspired", "Mexican", "Italian", "Thai"]);
+}
+
+function parseCuisineList(value: string): string[] {
+  return unique(value.split(",").map((item) => item.trim()).filter(Boolean));
+}
+
+function formatCuisineList(value: string[]): string {
+  return unique(value).join(", ") || "American";
+}
+
+function recipeBasicsDraft(recipe: Recipe | null) {
+  return {
+    name: recipe?.name ?? "",
+    imageUrl: recipe?.imageUrl ?? "",
+    description: recipe?.description ?? "",
+    servings: String(recipe?.servings ?? 4),
+    cookTimeMinutes: String(recipe?.cookTimeMinutes ?? 30),
+    rating: String(recipe?.rating ?? 4.5)
+  };
+}
+
+function recipeIngredientDrafts(recipe: Recipe | null): IngredientDraft[] {
+  if (!recipe) return [createIngredientDraft({ unit: "cup" })];
+  return recipe.ingredients.length
+    ? recipe.ingredients.map((ingredient) =>
+        createIngredientDraft({
+          id: ingredient.id,
+          name: ingredient.name,
+          quantity: String(ingredient.quantity),
+          unit: ingredient.unit,
+          notes: ingredient.notes ?? ""
+        })
+      )
+    : [createIngredientDraft({ unit: "cup" })];
+}
+
+function recipeInstructionDrafts(recipe: Recipe | null): InstructionDraft[] {
+  if (!recipe) return [createInstructionDraft()];
+  return recipe.instructions.length ? recipe.instructions.map((step) => ({ id: step.id, text: step.text })) : [createInstructionDraft()];
+}
+
+function ingredientsToRecipeInput(drafts: IngredientDraft[], source: Recipe | null): RecipeInput["ingredients"] {
+  const nutritionById = new Map((source?.ingredients ?? []).map((ingredient) => [ingredient.id, ingredient.nutrition]));
+  return drafts
+    .map((draft) => ({
+      id: draft.id,
+      name: draft.name.trim(),
+      quantity: Number(draft.quantity),
+      unit: draft.unit.trim(),
+      notes: draft.notes.trim(),
+      nutrition: nutritionById.get(draft.id)
+    }))
+    .filter((draft) => draft.name)
+    .map((draft) => ({
+      name: draft.name,
+      quantity: Number.isFinite(draft.quantity) && draft.quantity > 0 ? draft.quantity : 1,
+      unit: draft.unit || "unit",
+      notes: draft.notes || undefined,
+      nutrition: draft.nutrition
+    }));
 }
 
 function validateRecipeForm(input: { name: string; description: string; servings: number; cookTimeMinutes: number; ingredients: number; instructions: number }) {
