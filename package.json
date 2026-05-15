@@ -1,0 +1,21 @@
+{
+  "name": "recipe-vault",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n api,web -c cyan,magenta \"npm run dev -w @recipe-vault/api\" \"npm run dev -w @recipe-vault/web\"",
+    "build": "npm run build -w @recipe-vault/shared && npm run build -w @recipe-vault/api && npm run build -w @recipe-vault/web",
+    "typecheck": "npm run typecheck -w @recipe-vault/shared && npm run typecheck -w @recipe-vault/api && npm run typecheck -w @recipe-vault/web",
+    "test": "npm run test -w @recipe-vault/shared && npm run test -w @recipe-vault/api && npm run test -w @recipe-vault/web"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1",
+    "typescript": "^5.9.3",
+    "vitest": "^4.0.15"
+  }
+}

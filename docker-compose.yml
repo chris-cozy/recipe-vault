@@ -1,0 +1,24 @@
+services:
+  recipe-vault:
+    build:
+      context: .
+    container_name: recipe-vault
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: ${PORT:-4000}
+      HOST: ${HOST:-0.0.0.0}
+      RECIPE_VAULT_DATA_DIR: /app/data
+      RECIPE_VAULT_UPLOADS_DIR: /app/uploads
+      RECIPE_VAULT_WEB_DIST_DIR: /app/apps/web/dist
+    ports:
+      - "${RECIPE_VAULT_BIND_ADDR:-0.0.0.0}:${RECIPE_VAULT_PORT:-8080}:${PORT:-4000}"
+    volumes:
+      - ./data:/app/data
+      - ./uploads:/app/uploads
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:'+(process.env.PORT||4000)+'/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
