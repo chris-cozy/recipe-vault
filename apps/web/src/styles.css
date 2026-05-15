@@ -72,21 +72,22 @@ textarea:focus-visible {
   width: min(1520px, 100%);
   min-height: 100vh;
   display: grid;
-  grid-template-rows: auto 1fr;
-  gap: 18px;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 22px;
   margin: 0 auto;
-  padding: 20px;
+  padding: 18px 20px 20px;
 }
 
 .side-rail {
   position: sticky;
   z-index: 4;
-  top: 12px;
-  min-height: 76px;
+  top: 18px;
+  height: calc(100vh - 36px);
   display: flex;
+  flex-direction: column;
   gap: 10px;
   align-items: center;
-  padding: 12px;
+  padding: 12px 10px;
   border: 1px solid rgba(104, 74, 42, 0.24);
   border-radius: 18px;
   background:
@@ -102,7 +103,7 @@ textarea:focus-visible {
   height: 52px;
   display: grid;
   place-items: center;
-  margin-right: 6px;
+  margin: 0 0 8px;
   border: 2px solid rgba(96, 126, 75, 0.42);
   border-radius: 16px 16px 12px 18px;
   background:
@@ -147,6 +148,7 @@ textarea:focus-visible {
 
 .workspace {
   min-width: 0;
+  padding-top: 10px;
 }
 
 .topbar {
@@ -196,7 +198,6 @@ h3 {
   color: #4a3721;
 }
 
-.status-chip,
 .meta-row span,
 .tag-row span,
 .collection-card span {
@@ -204,13 +205,6 @@ h3 {
   border-radius: 999px;
   background: rgba(255, 249, 233, 0.72);
   color: #4b412f;
-}
-
-.status-chip {
-  max-width: 320px;
-  padding: 10px 14px;
-  text-align: right;
-  box-shadow: inset 0 -1px 0 rgba(104, 74, 42, 0.08);
 }
 
 .library-layout {
@@ -990,7 +984,7 @@ select:disabled {
 }
 
 .planner-add-form {
-  grid-template-columns: minmax(180px, 1.4fr) minmax(130px, 1fr) minmax(120px, 0.9fr) minmax(88px, 0.5fr) auto;
+  grid-template-columns: minmax(220px, 1fr) auto;
 }
 
 .recipe-row-list,
@@ -1033,6 +1027,83 @@ select:disabled {
   background: rgba(249, 232, 183, 0.38);
 }
 
+.weekly-plan-detail {
+  display: grid;
+  gap: 14px;
+}
+
+.weekly-plan-body {
+  display: grid;
+  gap: 14px;
+}
+
+.weekly-plan-body .macro-summary {
+  margin-top: 10px;
+}
+
+.weekly-plan-body .compact-macros {
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  margin: 0;
+}
+
+.weekly-plan-body .week-grid {
+  grid-template-columns: 1fr;
+  margin-top: 0;
+}
+
+.weekly-plan-body .week-day-panel {
+  grid-template-columns: minmax(100px, 0.32fr) minmax(170px, 0.48fr) minmax(190px, 0.72fr) minmax(220px, 1fr);
+  align-items: center;
+}
+
+.weekly-plan-body .week-day-panel h3 {
+  min-width: 0;
+}
+
+.plan-macro-details {
+  border: 1px solid rgba(104, 74, 42, 0.16);
+  border-radius: 14px;
+  background: rgba(255, 252, 242, 0.52);
+}
+
+.plan-macro-details summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  padding: 10px 12px;
+  color: #607e4b;
+  font-size: 0.78rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.plan-macro-details summary::marker {
+  color: #8b6a2e;
+}
+
+.day-macro-list {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(54px, 1fr));
+  gap: 6px;
+}
+
+.day-macro-list span {
+  min-width: 0;
+  padding: 5px 7px;
+  border: 1px solid rgba(181, 129, 70, 0.18);
+  border-radius: 10px;
+  background: rgba(249, 232, 183, 0.34);
+  color: #675b49;
+  font-size: 0.72rem;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+.day-macro-list strong {
+  color: #3b2e1d;
+}
+
 .heading-actions {
   display: flex;
   gap: 8px;
@@ -1052,6 +1123,51 @@ select:disabled {
 
 .template-list {
   margin-bottom: 14px;
+}
+
+.custom-days-panel {
+  display: grid;
+  gap: 18px;
+}
+
+.custom-days-panel .panel-copy {
+  max-width: 760px;
+  margin-bottom: 0;
+}
+
+.custom-days-layout {
+  display: grid;
+  grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.custom-day-picker {
+  min-width: 0;
+}
+
+.custom-day-picker .template-list {
+  margin-bottom: 0;
+}
+
+.custom-day-editor {
+  padding: 16px;
+  border: 1px solid rgba(104, 74, 42, 0.16);
+  border-radius: 16px;
+  background: rgba(255, 252, 242, 0.58);
+}
+
+.custom-day-meals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(160px, 1fr));
+  gap: 12px;
+}
+
+.custom-day-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
 }
 
 .week-grid {
@@ -1170,6 +1286,36 @@ form button:hover,
   background: linear-gradient(135deg, #8eaa70, #607e4b);
 }
 
+.tool-panel .selection-list button {
+  min-height: 58px;
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  justify-content: stretch;
+  padding: 12px;
+  border: 1px solid rgba(104, 74, 42, 0.18);
+  border-radius: 14px;
+  background: rgba(255, 252, 242, 0.72);
+  color: #352c1f;
+  box-shadow: none;
+  text-align: left;
+}
+
+.tool-panel .selection-list button strong {
+  color: #3b2e1d;
+}
+
+.tool-panel .selection-list button span {
+  color: #675b49;
+}
+
+.tool-panel .selection-list button.selected,
+.tool-panel .selection-list button:hover {
+  border-color: rgba(96, 126, 75, 0.62);
+  background: rgba(249, 232, 183, 0.72);
+  color: #352c1f;
+}
+
 .tool-panel .icon-button,
 .icon-button.danger {
   min-height: 44px;
@@ -1268,6 +1414,8 @@ form button:hover,
   .ingredient-editor-row,
   .step-editor-row,
   .planner-add-form,
+  .custom-days-layout,
+  .weekly-plan-body .week-day-panel,
   .filter-header,
   .filter-detail-panel,
   .filter-console,
@@ -1278,16 +1426,27 @@ form button:hover,
   .row-actions {
     justify-content: flex-start;
   }
+
+  .custom-day-meals {
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  }
+
+  .day-macro-list {
+    grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
+  }
 }
 
 @media (max-width: 720px) {
   .app-shell {
+    grid-template-columns: 1fr;
     gap: 14px;
     padding: 12px;
   }
 
   .side-rail {
     top: 8px;
+    height: auto;
+    flex-direction: row;
     overflow-x: auto;
     justify-content: flex-start;
     min-height: 68px;
@@ -1297,16 +1456,12 @@ form button:hover,
   .brand-mark {
     width: 46px;
     height: 46px;
-    margin-right: 0;
+    margin: 0;
   }
 
   .topbar {
     flex-direction: column;
     margin-bottom: 18px;
-  }
-
-  .status-chip {
-    text-align: left;
   }
 
   .featured-banner {
@@ -1329,6 +1484,7 @@ form button:hover,
   .form-grid,
   .compact-grid,
   .inline-add-form,
+  .custom-day-meals,
   .recipe-summary-row,
   .tag-entry-row,
   .tag-management-row {

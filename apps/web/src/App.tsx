@@ -69,7 +69,6 @@ import {
   createIngredientDraft,
   createInstructionDraft,
   filterToggleLabel,
-  formatWeekRange,
   ingredientDraftsToInput,
   instructionDraftsToInput,
   moveItem,
@@ -100,6 +99,8 @@ const emptyFilters: RecipeQuery = {
   sort: "default"
 };
 
+const theoreticalWeekStartDate = "1970-01-04";
+
 interface ConfirmationState {
   title: string;
   body: string;
@@ -117,7 +118,6 @@ export function App() {
   const [weeklyPlans, setWeeklyPlans] = useState<WeeklyMealPlan[]>([]);
   const [filters, setFilters] = useState<RecipeQuery>(emptyFilters);
   const [featuredIndex, setFeaturedIndex] = useState(0);
-  const [message, setMessage] = useState("Shelf ready");
   const [libraryLayout, setLibraryLayout] = useState<LibraryLayoutMode>(() =>
     typeof window === "undefined" ? "split" : readLibraryLayoutPreference(window.localStorage)
   );
@@ -159,7 +159,7 @@ export function App() {
         setSelectedRecipe(await getRecipe(data[0].id));
       }
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Unable to load recipes");
+      console.error(error instanceof Error ? error.message : "Unable to load recipes");
     }
   }
 
@@ -171,7 +171,7 @@ export function App() {
       setCustomDays(customDayData);
       setWeeklyPlans(weeklyPlanData);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Unable to load organizer data");
+      console.error(error instanceof Error ? error.message : "Unable to load organizer data");
     }
   }
 
@@ -228,11 +228,10 @@ export function App() {
             })
           );
           if (nextRecipes.length) setSelectedRecipe(await getRecipe(nextRecipes[0].id));
-          setMessage(`Deleted ${recipe.name}`);
         }
       });
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Unable to prepare recipe deletion");
+      console.error(error instanceof Error ? error.message : "Unable to prepare recipe deletion");
     }
   }
 
@@ -241,7 +240,6 @@ export function App() {
     const finalRecipe = file ? await uploadRecipeImage(recipe.id, file) : recipe;
     setSelectedRecipe(finalRecipe);
     setTab("library");
-    setMessage(`Added ${finalRecipe.name}`);
     await refreshAll();
   }
 
@@ -274,7 +272,6 @@ export function App() {
             <p className="eyebrow">Kitchen shelf</p>
             <h1>Recipe Vault</h1>
           </div>
-          <div className="status-chip">{message}</div>
         </header>
 
         {tab === "library" && (
@@ -869,7 +866,6 @@ function PlannerView({
   const [templateDraft, setTemplateDraft] = useState<CustomDayTemplateInput>({ name: "", breakfastRecipeId: "", lunchRecipeId: "", dinnerRecipeId: "" });
   const [selectedTemplateId, setSelectedTemplateId] = useState(customDays[0]?.id ?? "");
   const [planName, setPlanName] = useState("");
-  const [planDate, setPlanDate] = useState(new Date().toISOString().slice(0, 10));
   const [selectedPlanId, setSelectedPlanId] = useState(weeklyPlans[0]?.id ?? "");
   const [error, setError] = useState("");
   const [plannerTab, setPlannerTab] = useState<"plans" | "customDays">("plans");
@@ -903,7 +899,7 @@ function PlannerView({
   async function createPlan() {
     if (!planName.trim()) return setError("Weekly plan name is required.");
     setError("");
-    const plan = await onCreatePlan({ name: planName.trim(), weekStartDate: planDate });
+    const plan = await onCreatePlan({ name: planName.trim(), weekStartDate: theoreticalWeekStartDate });
     setSelectedPlanId(plan.id);
     setPlanName("");
   }
@@ -929,39 +925,51 @@ function PlannerView({
       {error && <div className="form-error">{error}</div>}
       {plannerTab === "customDays" ? (
       <section className="planner-workspace single-panel">
-      <div className="tool-panel">
-        <h2>Custom Days</h2>
-        <p className="panel-copy">Build reusable breakfast, lunch, and dinner templates, then assign them to weekly plan days.</p>
-        <div className="selection-list template-list">
-          <button className={!selectedTemplate ? "selected" : ""} onClick={() => {
-            setSelectedTemplateId("");
-            setTemplateDraft({ name: "", breakfastRecipeId: "", lunchRecipeId: "", dinnerRecipeId: "" });
-          }}>
-            <strong>New custom day</strong>
-            <span>Create a reusable template</span>
-          </button>
-          {customDays.map((template) => (
-            <button className={template.id === selectedTemplateId ? "selected" : ""} key={template.id} onClick={() => setSelectedTemplateId(template.id)}>
-              <strong>{template.name}</strong>
-              <span>{describeTemplate(template, recipes)}</span>
-            </button>
-          ))}
+      <div className="tool-panel custom-days-panel">
+        <div className="section-heading compact-heading">
+          <div>
+            <h2>Custom Days</h2>
+            <p className="panel-copy">Build reusable breakfast, lunch, and dinner templates, then assign them to weekly plan days.</p>
+          </div>
         </div>
-        <div className="stack-form">
-          <Field label="Template name">
-            <input value={templateDraft.name} onChange={(event) => setTemplateDraft({ ...templateDraft, name: event.target.value })} placeholder="Light Day" />
-          </Field>
-          <RecipeSelect label="Breakfast" value={templateDraft.breakfastRecipeId} recipes={recipes} onChange={(breakfastRecipeId) => setTemplateDraft({ ...templateDraft, breakfastRecipeId })} />
-          <RecipeSelect label="Lunch" value={templateDraft.lunchRecipeId} recipes={recipes} onChange={(lunchRecipeId) => setTemplateDraft({ ...templateDraft, lunchRecipeId })} />
-          <RecipeSelect label="Dinner" value={templateDraft.dinnerRecipeId} recipes={recipes} onChange={(dinnerRecipeId) => setTemplateDraft({ ...templateDraft, dinnerRecipeId })} />
-          <button type="button" onClick={saveTemplate}>
-            <Plus size={17} /> {selectedTemplate ? "Save template" : "Create template"}
-          </button>
-          {selectedTemplate && (
-            <button className="secondary-danger" type="button" onClick={() => onDeleteCustomDay(selectedTemplate)}>
-              <Trash2 size={17} /> Delete template
-            </button>
-          )}
+        <div className="custom-days-layout">
+          <div className="custom-day-picker">
+            <div className="selection-list template-list">
+              <button className={!selectedTemplate ? "selected" : ""} onClick={() => {
+                setSelectedTemplateId("");
+                setTemplateDraft({ name: "", breakfastRecipeId: "", lunchRecipeId: "", dinnerRecipeId: "" });
+              }}>
+                <strong>New custom day</strong>
+                <span>Create a reusable template</span>
+              </button>
+              {customDays.map((template) => (
+                <button className={template.id === selectedTemplateId ? "selected" : ""} key={template.id} onClick={() => setSelectedTemplateId(template.id)}>
+                  <strong>{template.name}</strong>
+                  <span>{describeTemplate(template, recipes)}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="stack-form custom-day-editor">
+            <Field label="Template name">
+              <input value={templateDraft.name} onChange={(event) => setTemplateDraft({ ...templateDraft, name: event.target.value })} placeholder="Light Day" />
+            </Field>
+            <div className="custom-day-meals">
+              <RecipeSelect label="Breakfast" value={templateDraft.breakfastRecipeId} recipes={recipes} onChange={(breakfastRecipeId) => setTemplateDraft({ ...templateDraft, breakfastRecipeId })} />
+              <RecipeSelect label="Lunch" value={templateDraft.lunchRecipeId} recipes={recipes} onChange={(lunchRecipeId) => setTemplateDraft({ ...templateDraft, lunchRecipeId })} />
+              <RecipeSelect label="Dinner" value={templateDraft.dinnerRecipeId} recipes={recipes} onChange={(dinnerRecipeId) => setTemplateDraft({ ...templateDraft, dinnerRecipeId })} />
+            </div>
+            <div className="custom-day-actions">
+              <button type="button" onClick={saveTemplate}>
+                <Plus size={17} /> {selectedTemplate ? "Save template" : "Create template"}
+              </button>
+              {selectedTemplate && (
+                <button className="secondary-danger" type="button" onClick={() => onDeleteCustomDay(selectedTemplate)}>
+                  <Trash2 size={17} /> Delete template
+                </button>
+              )}
+            </div>
+          </div>
         </div>
       </div>
       </section>
@@ -974,11 +982,8 @@ function PlannerView({
             <Field label="Plan name">
               <input value={planName} onChange={(event) => setPlanName(event.target.value)} placeholder="Next Week" />
             </Field>
-            <Field label="Any date in week">
-              <input type="date" value={planDate} onChange={(event) => setPlanDate(event.target.value)} />
-            </Field>
             <button type="button" onClick={createPlan}>
-              <CalendarDays size={17} /> Create weekly plan
+              <Plus size={17} /> Create weekly plan
             </button>
           </div>
           <div className="selection-list horizontal-list">
@@ -986,7 +991,7 @@ function PlannerView({
             {weeklyPlans.map((plan) => (
               <button className={plan.id === selectedPlanId ? "selected" : ""} key={plan.id} onClick={() => setSelectedPlanId(plan.id)}>
                 <strong>{plan.name}</strong>
-                <span>{formatWeekRange(plan.weekStartDate)}</span>
+                <span>{plan.days.filter((day) => day.customDayId).length} assigned day{plan.days.filter((day) => day.customDayId).length === 1 ? "" : "s"}</span>
               </button>
             ))}
           </div>
@@ -994,39 +999,43 @@ function PlannerView({
         {!selectedPlan ? (
           <div className="empty-state">No weekly plan selected. Create or select one to assign custom day templates.</div>
         ) : (
-          <div className="tool-panel">
+          <div className="tool-panel weekly-plan-detail">
             <div className="section-heading">
               <div>
                 <p className="eyebrow">Weekly plan</p>
                 <h2>{selectedPlan.name}</h2>
-                <p>{formatWeekRange(selectedPlan.weekStartDate)}</p>
               </div>
               <button className="icon-button danger" onClick={() => onDeletePlan(selectedPlan)} title="Delete weekly plan">
                 <Trash2 size={17} />
               </button>
             </div>
-            <div className="macro-summary">
-              <MacroGrid nutrition={selectedPlan.nutrition} compact />
-            </div>
-            <div className="week-grid">
-              {selectedPlan.days.map((day) => {
-                const template = customDays.find((item) => item.id === day.customDayId);
-                return (
-                  <section className="week-day-panel" key={day.dayKey}>
-                    <h3>{titleCase(day.dayKey)}</h3>
-                    <span>{day.date}</span>
-                    <select value={day.customDayId ?? ""} onChange={(event) => assignTemplate(day.dayKey, event.target.value)}>
-                      <option value="">No template</option>
-                      {customDays.map((item) => (
-                        <option key={item.id} value={item.id}>
-                          {item.name}
-                        </option>
-                      ))}
-                    </select>
-                    <p>{template ? describeTemplate(template, recipes) : "No meals assigned"}</p>
-                  </section>
-                );
-              })}
+            <div className="weekly-plan-body">
+              <div className="week-grid">
+                {selectedPlan.days.map((day) => {
+                  const template = customDays.find((item) => item.id === day.customDayId);
+                  return (
+                    <section className="week-day-panel" key={day.dayKey}>
+                      <h3>{titleCase(day.dayKey)}</h3>
+                      <select value={day.customDayId ?? ""} onChange={(event) => assignTemplate(day.dayKey, event.target.value)}>
+                        <option value="">No template</option>
+                        {customDays.map((item) => (
+                          <option key={item.id} value={item.id}>
+                            {item.name}
+                          </option>
+                        ))}
+                      </select>
+                      <p>{template ? describeTemplate(template, recipes) : "No meals assigned"}</p>
+                      <DayMacroSummary nutrition={template?.nutrition} />
+                    </section>
+                  );
+                })}
+              </div>
+              <details className="plan-macro-details">
+                <summary>Full plan macros</summary>
+                <div className="macro-summary">
+                  <MacroGrid nutrition={selectedPlan.nutrition} compact />
+                </div>
+              </details>
             </div>
           </div>
         )}
@@ -1329,6 +1338,18 @@ function MacroGrid({ nutrition, compact = false }: { nutrition: Nutrition; compa
   );
 }
 
+function DayMacroSummary({ nutrition }: { nutrition?: Nutrition }) {
+  return (
+    <div className="day-macro-list">
+      {macroKeys.map((key) => (
+        <span key={key}>
+          {key}: <strong>{nutrition?.[key] ?? 0}</strong>
+        </span>
+      ))}
+    </div>
+  );
+}
+
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="field">
@@ -1401,30 +1422,41 @@ function CreatableTagInput({ availableTags, value, onChange }: { availableTags: 
 
 function ConfirmationModal({ confirmation, onClose }: { confirmation: ConfirmationState; onClose: () => void }) {
   const modalRef = useRef<HTMLDivElement>(null);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
   useEffect(() => {
     modalRef.current?.focus();
-    const handleKeyDown = (event: KeyboardEvent) => event.key === "Escape" && onClose();
+    const handleKeyDown = (event: KeyboardEvent) => event.key === "Escape" && !pending && onClose();
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [onClose]);
+  }, [onClose, pending]);
   return (
-    <div className="modal-backdrop" onMouseDown={(event) => event.currentTarget === event.target && onClose()}>
+    <div className="modal-backdrop" onMouseDown={(event) => event.currentTarget === event.target && !pending && onClose()}>
       <div className="confirm-modal" role="dialog" aria-modal="true" tabIndex={-1} ref={modalRef}>
         <h2>{confirmation.title}</h2>
         <p>{confirmation.body}</p>
+        {error && <div className="form-error">{error}</div>}
         <div className="confirm-actions">
-          <button type="button" className="secondary-button" onClick={onClose}>
+          <button type="button" className="secondary-button" onClick={onClose} disabled={pending}>
             Cancel
           </button>
           <button
             type="button"
             className="danger-button"
+            disabled={pending}
             onClick={async () => {
-              await confirmation.onConfirm();
-              onClose();
+              try {
+                setPending(true);
+                setError("");
+                await confirmation.onConfirm();
+                onClose();
+              } catch (error) {
+                setError(error instanceof Error ? error.message : "Unable to complete this action.");
+                setPending(false);
+              }
             }}
           >
-            {confirmation.confirmLabel}
+            {pending ? "Deleting..." : confirmation.confirmLabel}
           </button>
         </div>
       </div>
