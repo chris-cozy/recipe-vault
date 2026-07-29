@@ -1,18 +1,23 @@
 import {
   ArrowDown,
   ArrowUp,
+  BookOpenText,
   CalendarDays,
+  ChefHat,
   Clock3,
   Eye,
   Filter,
   Heart,
+  ImageUp,
   ImagePlus,
   LibraryBig,
   ListPlus,
   Moon,
+  Palette,
   PanelRightOpen,
   Pencil,
   Plus,
+  RotateCcw,
   Search,
   Settings,
   SlidersHorizontal,
@@ -87,7 +92,17 @@ import {
   type LibraryLayoutMode,
   type ThemeMode
 } from "./formUtils";
+import {
+  accentPaletteForHue,
+  analyzeBackgroundAccent,
+  applyAccentPalette,
+  clearStoredBackground,
+  readStoredBackground,
+  writeStoredBackground,
+  type AccentPalette
+} from "./backgroundUtils";
 import recipePlaceholder from "./assets/recipe-placeholder.png";
+import defaultBackground from "./assets/vault-atmosphere.png";
 
 type Tab = "library" | "collections" | "planner" | "add" | "settings";
 
@@ -126,11 +141,17 @@ export function App() {
   const [libraryLayout, setLibraryLayout] = useState<LibraryLayoutMode>(() =>
     typeof window === "undefined" ? "split" : readLibraryLayoutPreference(window.localStorage)
   );
-  const [themeMode, setThemeMode] = useState<ThemeMode>(() => (typeof window === "undefined" ? "light" : readThemePreference(window.localStorage)));
+  const [themeMode, setThemeMode] = useState<ThemeMode>(() => (typeof window === "undefined" ? "dark" : readThemePreference(window.localStorage)));
   const [filtersExpanded, setFiltersExpanded] = useState(() => (typeof window === "undefined" ? true : readFilterPanelPreference(window.localStorage)));
   const [detailModalOpen, setDetailModalOpen] = useState(false);
   const [confirmation, setConfirmation] = useState<ConfirmationState | null>(null);
   const [editingRecipe, setEditingRecipe] = useState<Recipe | null>(null);
+  const [backgroundUrl, setBackgroundUrl] = useState(defaultBackground);
+  const [backgroundName, setBackgroundName] = useState("Vault twilight");
+  const [usesCustomBackground, setUsesCustomBackground] = useState(false);
+  const [backgroundStatus, setBackgroundStatus] = useState("");
+  const [accentPalette, setAccentPalette] = useState<AccentPalette>(() => accentPaletteForHue(28, themeMode));
+  const customBackgroundUrl = useRef<string | null>(null);
 
   useEffect(() => {
     void refreshRecipes(filters);
@@ -160,6 +181,38 @@ export function App() {
   useEffect(() => {
     writeFilterPanelPreference(window.localStorage, filtersExpanded);
   }, [filtersExpanded]);
+
+  useEffect(() => {
+    let active = true;
+    void readStoredBackground()
+      .then((stored) => {
+        if (!active || !stored) return;
+        const url = URL.createObjectURL(stored.blob);
+        customBackgroundUrl.current = url;
+        setBackgroundUrl(url);
+        setBackgroundName(stored.fileName);
+        setUsesCustomBackground(true);
+      })
+      .catch(() => setBackgroundStatus("The saved background could not be restored."));
+
+    return () => {
+      active = false;
+      if (customBackgroundUrl.current) URL.revokeObjectURL(customBackgroundUrl.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    document.documentElement.dataset.background = usesCustomBackground ? "custom" : "default";
+    void analyzeBackgroundAccent(backgroundUrl, themeMode).then((palette) => {
+      if (!active) return;
+      applyAccentPalette(palette);
+      setAccentPalette(palette);
+    });
+    return () => {
+      active = false;
+    };
+  }, [backgroundUrl, themeMode, usesCustomBackground]);
 
   const featured = recipes[featuredIndex % Math.max(recipes.length, 1)];
   const filterOptions = useMemo(() => collectFilterOptions(recipes, tags), [recipes, tags]);
@@ -273,12 +326,60 @@ export function App() {
     setTab("add");
   }
 
+  async function handleBackgroundChange(file: File) {
+    if (!file.type.startsWith("image/")) {
+      setBackgroundStatus("Choose a JPG, PNG, WebP, AVIF, or another image file.");
+      return;
+    }
+    if (file.size > 18 * 1024 * 1024) {
+      setBackgroundStatus("Choose an image smaller than 18 MB.");
+      return;
+    }
+
+    try {
+      setBackgroundStatus("Saving your atmosphere...");
+      await writeStoredBackground(file);
+      if (customBackgroundUrl.current) URL.revokeObjectURL(customBackgroundUrl.current);
+      const url = URL.createObjectURL(file);
+      customBackgroundUrl.current = url;
+      setBackgroundUrl(url);
+      setBackgroundName(file.name);
+      setUsesCustomBackground(true);
+      setBackgroundStatus("Background and accent palette updated.");
+    } catch {
+      setBackgroundStatus("This browser could not save the background. Please try a smaller image.");
+    }
+  }
+
+  async function resetBackground() {
+    try {
+      await clearStoredBackground();
+    } finally {
+      if (customBackgroundUrl.current) URL.revokeObjectURL(customBackgroundUrl.current);
+      customBackgroundUrl.current = null;
+      setBackgroundUrl(defaultBackground);
+      setBackgroundName("Vault twilight");
+      setUsesCustomBackground(false);
+      setBackgroundStatus("Restored the original Vault atmosphere.");
+    }
+  }
+
   return (
-    <main className="app-shell">
+    <>
+      <div className="ambient-backdrop" style={{ backgroundImage: `url("${backgroundUrl}")` }} aria-hidden="true" />
+      <div className="ambient-scrim" aria-hidden="true" />
+      <main className="app-shell">
       <aside className="side-rail" aria-label="Main navigation">
-        <div className="brand-mark">
-          <span>RV</span>
+        <div className="brand-lockup">
+          <div className="brand-mark">
+            <ChefHat size={22} />
+          </div>
+          <div className="brand-copy">
+            <strong>Recipe Vault</strong>
+            <span>Private cookbook</span>
+          </div>
         </div>
+        <p className="nav-caption">Cookbook</p>
         <NavButton active={tab === "library"} title="Recipe library" onClick={() => setTab("library")}>
           <LibraryBig size={20} />
         </NavButton>
@@ -298,16 +399,32 @@ export function App() {
         >
           <Plus size={20} />
         </NavButton>
+        <div className="nav-spacer" />
         <NavButton active={tab === "settings"} title="Settings" onClick={() => setTab("settings")}>
           <Settings size={20} />
         </NavButton>
+        <div className="side-note">
+          <span className="accent-orb" style={{ background: accentPalette.accent }} />
+          <span>Palette follows your backdrop</span>
+        </div>
       </aside>
 
       <section className="workspace">
         <header className="topbar">
-          <div>
-            <p className="eyebrow">Kitchen shelf</p>
+          <div className="topbar-title">
+            <p className="eyebrow">
+              <BookOpenText size={15} /> Personal cookbook
+            </p>
             <h1>Recipe Vault</h1>
+            <p className="topbar-copy">A quiet place for the meals worth returning to.</p>
+          </div>
+          <div className="topbar-actions">
+            <span className="library-count">
+              <span className="status-dot" /> {recipes.length} recipe{recipes.length === 1 ? "" : "s"}
+            </span>
+            <button className="atmosphere-shortcut" type="button" onClick={() => setTab("settings")}>
+              <Palette size={17} /> Atmosphere
+            </button>
           </div>
         </header>
 
@@ -427,8 +544,15 @@ export function App() {
             layout={libraryLayout}
             theme={themeMode}
             tags={tags}
+            backgroundUrl={backgroundUrl}
+            backgroundName={backgroundName}
+            usesCustomBackground={usesCustomBackground}
+            backgroundStatus={backgroundStatus}
+            accentPalette={accentPalette}
             onLayoutChange={setLibraryLayout}
             onThemeChange={setThemeMode}
+            onBackgroundChange={handleBackgroundChange}
+            onResetBackground={resetBackground}
             onRenameTag={async (id, name) => {
               await renameTag(id, name);
               await refreshAll();
@@ -449,14 +573,16 @@ export function App() {
       </section>
 
       {confirmation && <ConfirmationModal confirmation={confirmation} onClose={() => setConfirmation(null)} />}
-    </main>
+      </main>
+    </>
   );
 }
 
 function NavButton({ active, title, onClick, children }: { active: boolean; title: string; onClick: () => void; children: ReactNode }) {
   return (
-    <button className={active ? "active" : ""} onClick={onClick} title={title}>
+    <button className={active ? "active" : ""} onClick={onClick} title={title} aria-label={title}>
       {children}
+      <span>{title}</span>
     </button>
   );
 }
@@ -1303,16 +1429,30 @@ function SettingsView({
   layout,
   theme,
   tags,
+  backgroundUrl,
+  backgroundName,
+  usesCustomBackground,
+  backgroundStatus,
+  accentPalette,
   onLayoutChange,
   onThemeChange,
+  onBackgroundChange,
+  onResetBackground,
   onRenameTag,
   onDeleteTag
 }: {
   layout: LibraryLayoutMode;
   theme: ThemeMode;
   tags: Tag[];
+  backgroundUrl: string;
+  backgroundName: string;
+  usesCustomBackground: boolean;
+  backgroundStatus: string;
+  accentPalette: AccentPalette;
   onLayoutChange: (layout: LibraryLayoutMode) => void;
   onThemeChange: (theme: ThemeMode) => void;
+  onBackgroundChange: (file: File) => Promise<void>;
+  onResetBackground: () => Promise<void>;
   onRenameTag: (id: string, name: string) => Promise<void>;
   onDeleteTag: (tag: Tag) => void;
 }) {
@@ -1324,17 +1464,66 @@ function SettingsView({
 
   return (
     <section className="settings-view">
+      <div className="tool-panel atmosphere-panel">
+        <div className="atmosphere-preview" style={{ backgroundImage: `url("${backgroundUrl}")` }}>
+          <div className="preview-glass">
+            <span>{usesCustomBackground ? "Custom atmosphere" : "Vault original"}</span>
+            <strong>{backgroundName}</strong>
+          </div>
+        </div>
+        <div className="atmosphere-controls">
+          <div>
+            <p className="eyebrow">
+              <Palette size={15} /> Appearance
+            </p>
+            <h2>Make the room yours</h2>
+            <p className="panel-copy">
+              Choose an image from your device. It stays in this browser, and the interface builds a complementary accent palette from it automatically.
+            </p>
+          </div>
+          <div className="background-actions">
+            <label className="background-upload">
+              <ImageUp size={18} />
+              <span>Choose background</span>
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/avif,image/gif"
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  if (file) void onBackgroundChange(file);
+                  event.currentTarget.value = "";
+                }}
+              />
+            </label>
+            <button className="secondary-button" type="button" onClick={() => void onResetBackground()} disabled={!usesCustomBackground}>
+              <RotateCcw size={17} /> Restore default
+            </button>
+          </div>
+          <div className="palette-readout">
+            <span className="palette-swatch" style={{ background: accentPalette.accent }} />
+            <div>
+              <strong>Adaptive accent</strong>
+              <span>Buttons, links, focus rings, and selected states follow this tone.</span>
+            </div>
+          </div>
+          {backgroundStatus && (
+            <p className="appearance-status" role="status">
+              {backgroundStatus}
+            </p>
+          )}
+        </div>
+      </div>
       <div className="tool-panel">
         <h2>Settings</h2>
-        <p className="panel-copy">Choose how the recipe shelf opens and manage the tags used across recipes and filters.</p>
+        <p className="panel-copy">Tune the glass surface and choose how recipe details open.</p>
         <section className="form-section">
-          <h3>Theme</h3>
+          <h3>Glass tone</h3>
           <SegmentedControl
             label="Color theme"
             value={theme}
             options={[
-              { value: "light", label: "Light", icon: <Sun size={16} /> },
-              { value: "dark", label: "Dark", icon: <Moon size={16} /> }
+              { value: "light", label: "Daylight", icon: <Sun size={16} /> },
+              { value: "dark", label: "Moonlight", icon: <Moon size={16} /> }
             ]}
             onChange={onThemeChange}
           />

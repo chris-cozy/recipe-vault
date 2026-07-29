@@ -46,7 +46,7 @@ export function writeFilterPanelPreference(storage: Pick<StorageLike, "setItem">
 
 export function readThemePreference(storage: Pick<StorageLike, "getItem"> | undefined): ThemeMode {
   const value = storage?.getItem(themePreferenceKey);
-  return value === "dark" || value === "light" ? value : "light";
+  return value === "dark" || value === "light" ? value : "dark";
 }
 
 export function writeThemePreference(storage: Pick<StorageLike, "setItem"> | undefined, mode: ThemeMode) {

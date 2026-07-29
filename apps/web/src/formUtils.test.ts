@@ -84,12 +84,12 @@ describe("form utilities", () => {
       setItem: (key: string, value: string) => values.set(key, value)
     };
 
-    expect(readThemePreference(storage)).toBe("light");
+    expect(readThemePreference(storage)).toBe("dark");
     writeThemePreference(storage, "dark");
     expect(values.get(themePreferenceKey)).toBe("dark");
     expect(readThemePreference(storage)).toBe("dark");
     values.set(themePreferenceKey, "sepia");
-    expect(readThemePreference(storage)).toBe("light");
+    expect(readThemePreference(storage)).toBe("dark");
   });
 
   it("adds creatable tags without casing duplicates", () => {

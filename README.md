@@ -1,6 +1,8 @@
 # Recipe Vault
 
-A local-only personal recipe manager with a storybook-inspired interface, a React client, a local Fastify API, and SQLite persistence.
+A local-only personal recipe manager with an atmospheric glass interface, a React client, a local Fastify API, and SQLite persistence.
+
+The Appearance settings let you choose a background image from your device. Custom backgrounds remain in the browser's local IndexedDB storage, while the interface samples the active image to generate complementary accents for controls, links, focus rings, borders, and selected states. Restoring the bundled Vault background clears that browser-local image.
 
 ## Structure
 
