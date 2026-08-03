@@ -1,10 +1,8 @@
 import type { FilterMatchMode, Ingredient, RecipeSort, RecipeSummary } from "@recipe-vault/shared";
 import { normalizeTagKey, normalizeTagName, weekDateRange } from "@recipe-vault/shared";
 
-export type LibraryLayoutMode = "split" | "modal";
 export type ThemeMode = "light" | "dark";
 
-export const libraryLayoutPreferenceKey = "recipe-vault.libraryLayout";
 export const filterPanelPreferenceKey = "recipe-vault.filtersExpanded";
 export const themePreferenceKey = "recipe-vault.theme";
 
@@ -24,15 +22,6 @@ export interface InstructionDraft {
 export interface StorageLike {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
-}
-
-export function readLibraryLayoutPreference(storage: Pick<StorageLike, "getItem"> | undefined): LibraryLayoutMode {
-  const value = storage?.getItem(libraryLayoutPreferenceKey);
-  return value === "modal" || value === "split" ? value : "split";
-}
-
-export function writeLibraryLayoutPreference(storage: Pick<StorageLike, "setItem"> | undefined, mode: LibraryLayoutMode) {
-  storage?.setItem(libraryLayoutPreferenceKey, mode);
 }
 
 export function readFilterPanelPreference(storage: Pick<StorageLike, "getItem"> | undefined): boolean {

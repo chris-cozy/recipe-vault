@@ -9,17 +9,14 @@ import {
   filterPanelPreferenceKey,
   filterToggleLabel,
   formatWeekRange,
-  libraryLayoutPreferenceKey,
   moveItem,
   pruneInvalidFilters,
   readFilterPanelPreference,
-  readLibraryLayoutPreference,
   readThemePreference,
   removeFilterChip,
   sortRecipeSummaries,
   themePreferenceKey,
   writeFilterPanelPreference,
-  writeLibraryLayoutPreference,
   writeThemePreference
 } from "./formUtils";
 
@@ -49,19 +46,6 @@ describe("form utilities", () => {
     );
 
     expect(instructionDraftsToInput(reordered)).toEqual(["Cook", "Prep"]);
-  });
-
-  it("defaults and persists the library layout preference", () => {
-    const values = new Map<string, string>();
-    const storage = {
-      getItem: (key: string) => values.get(key) ?? null,
-      setItem: (key: string, value: string) => values.set(key, value)
-    };
-
-    expect(readLibraryLayoutPreference(storage)).toBe("split");
-    writeLibraryLayoutPreference(storage, "modal");
-    expect(values.get(libraryLayoutPreferenceKey)).toBe("modal");
-    expect(readLibraryLayoutPreference(storage)).toBe("modal");
   });
 
   it("defaults and persists the detailed filter panel preference", () => {

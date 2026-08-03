@@ -5,7 +5,6 @@ import {
   CalendarDays,
   ChefHat,
   Clock3,
-  Eye,
   Filter,
   Heart,
   ImageUp,
@@ -14,7 +13,6 @@ import {
   ListPlus,
   Moon,
   Palette,
-  PanelRightOpen,
   Pencil,
   Plus,
   RotateCcw,
@@ -81,15 +79,12 @@ import {
   moveItem,
   pruneInvalidFilters,
   readFilterPanelPreference,
-  readLibraryLayoutPreference,
   readThemePreference,
   removeFilterChip,
   writeFilterPanelPreference,
-  writeLibraryLayoutPreference,
   writeThemePreference,
   type IngredientDraft,
   type InstructionDraft,
-  type LibraryLayoutMode,
   type ThemeMode
 } from "./formUtils";
 import {
@@ -138,9 +133,6 @@ export function App() {
   const [weeklyPlans, setWeeklyPlans] = useState<WeeklyMealPlan[]>([]);
   const [filters, setFilters] = useState<RecipeQuery>(emptyFilters);
   const [featuredIndex, setFeaturedIndex] = useState(0);
-  const [libraryLayout, setLibraryLayout] = useState<LibraryLayoutMode>(() =>
-    typeof window === "undefined" ? "split" : readLibraryLayoutPreference(window.localStorage)
-  );
   const [themeMode, setThemeMode] = useState<ThemeMode>(() => (typeof window === "undefined" ? "dark" : readThemePreference(window.localStorage)));
   const [filtersExpanded, setFiltersExpanded] = useState(() => (typeof window === "undefined" ? true : readFilterPanelPreference(window.localStorage)));
   const [detailModalOpen, setDetailModalOpen] = useState(false);
@@ -166,11 +158,6 @@ export function App() {
     const timer = window.setInterval(() => setFeaturedIndex((index) => (index + 1) % recipes.length), 8000);
     return () => window.clearInterval(timer);
   }, [recipes.length]);
-
-  useEffect(() => {
-    writeLibraryLayoutPreference(window.localStorage, libraryLayout);
-    if (libraryLayout === "split") setDetailModalOpen(false);
-  }, [libraryLayout]);
 
   useEffect(() => {
     document.documentElement.dataset.theme = themeMode;
@@ -249,7 +236,7 @@ export function App() {
     const recipe = await getRecipe(id);
     setSelectedRecipe(recipe);
     setTab("library");
-    if (libraryLayout === "modal") setDetailModalOpen(true);
+    setDetailModalOpen(true);
   }
 
   async function toggleFavorite(recipe: Recipe | RecipeSummary) {
@@ -410,35 +397,43 @@ export function App() {
       </aside>
 
       <section className="workspace">
-        <header className="topbar">
-          <div className="topbar-title">
-            <p className="eyebrow">
-              <BookOpenText size={15} /> Personal cookbook
-            </p>
-            <h1>Recipe Vault</h1>
-            <p className="topbar-copy">A quiet place for the meals worth returning to.</p>
+        <header className={tab === "library" && featured ? "topbar topbar-featured" : "topbar"}>
+          <div className={tab === "library" && featured ? "topbar-primary" : "topbar-title"}>
+            <div className={tab === "library" && featured ? "topbar-title" : undefined}>
+              <p className="eyebrow">
+                <BookOpenText size={15} /> Personal cookbook
+              </p>
+              <h1>Recipe Vault</h1>
+              <p className="topbar-copy">A quiet place for the meals worth returning to.</p>
+            </div>
+            {tab === "library" && featured && (
+              <div className="topbar-actions">
+                <span className="library-count">
+                  <span className="status-dot" /> {recipes.length} recipe{recipes.length === 1 ? "" : "s"}
+                </span>
+              </div>
+            )}
           </div>
-          <div className="topbar-actions">
-            <span className="library-count">
-              <span className="status-dot" /> {recipes.length} recipe{recipes.length === 1 ? "" : "s"}
-            </span>
-            <button className="atmosphere-shortcut" type="button" onClick={() => setTab("settings")}>
-              <Palette size={17} /> Atmosphere
-            </button>
-          </div>
+          {tab === "library" && featured ? (
+            <FeaturedHeaderRecipe recipe={featured} onOpen={openRecipe} />
+          ) : (
+            <div className="topbar-actions">
+              <span className="library-count">
+                <span className="status-dot" /> {recipes.length} recipe{recipes.length === 1 ? "" : "s"}
+              </span>
+            </div>
+          )}
         </header>
 
         {tab === "library" && (
           <>
-            <div className={libraryLayout === "split" ? "library-layout split-mode" : "library-layout modal-mode"}>
+            <div className="library-layout">
               <section className="main-column">
-                {featured && <FeaturedBanner recipe={featured} onOpen={openRecipe} />}
                 <FilterBar filters={filters} options={filterOptions} expanded={filtersExpanded} onExpandedChange={setFiltersExpanded} onChange={setFilters} />
                 <RecipeGrid recipes={recipes} selectedId={selectedRecipe?.id} onOpen={openRecipe} onFavorite={toggleFavorite} />
               </section>
-              {libraryLayout === "split" && <RecipeDetail recipe={selectedRecipe} onFavorite={toggleFavorite} onEdit={startEditingRecipe} onDelete={handleDeleteRecipe} />}
             </div>
-            {libraryLayout === "modal" && detailModalOpen && selectedRecipe && (
+            {detailModalOpen && selectedRecipe && (
               <RecipeDetailModal recipe={selectedRecipe} onClose={() => setDetailModalOpen(false)} onFavorite={toggleFavorite} onEdit={startEditingRecipe} onDelete={handleDeleteRecipe} />
             )}
           </>
@@ -541,7 +536,6 @@ export function App() {
 
         {tab === "settings" && (
           <SettingsView
-            layout={libraryLayout}
             theme={themeMode}
             tags={tags}
             backgroundUrl={backgroundUrl}
@@ -549,7 +543,6 @@ export function App() {
             usesCustomBackground={usesCustomBackground}
             backgroundStatus={backgroundStatus}
             accentPalette={accentPalette}
-            onLayoutChange={setLibraryLayout}
             onThemeChange={setThemeMode}
             onBackgroundChange={handleBackgroundChange}
             onResetBackground={resetBackground}
@@ -587,17 +580,17 @@ function NavButton({ active, title, onClick, children }: { active: boolean; titl
   );
 }
 
-function FeaturedBanner({ recipe, onOpen }: { recipe: RecipeSummary; onOpen: (id: string) => void }) {
+function FeaturedHeaderRecipe({ recipe, onOpen }: { recipe: RecipeSummary; onOpen: (id: string) => void }) {
   return (
-    <button className="featured-banner" onClick={() => onOpen(recipe.id)}>
+    <button className="featured-header-recipe" onClick={() => onOpen(recipe.id)} aria-label={`Open today's featured recipe, ${recipe.name}`}>
       <img src={resolveImage(recipe.imageUrl)} alt="" />
-      <div className="featured-copy">
+      <div className="featured-header-copy">
         <p className="eyebrow">
           <Sparkles size={16} /> Today's table
         </p>
         <h2>{recipe.name}</h2>
-        <p>{recipe.description}</p>
-        <div className="meta-row">
+        <p className="featured-description">{recipe.description}</p>
+        <div className="meta-row compact">
           <span>
             <Clock3 size={15} /> {recipe.cookTimeMinutes} min
           </span>
@@ -1426,7 +1419,6 @@ function AddRecipeView({
 }
 
 function SettingsView({
-  layout,
   theme,
   tags,
   backgroundUrl,
@@ -1434,14 +1426,12 @@ function SettingsView({
   usesCustomBackground,
   backgroundStatus,
   accentPalette,
-  onLayoutChange,
   onThemeChange,
   onBackgroundChange,
   onResetBackground,
   onRenameTag,
   onDeleteTag
 }: {
-  layout: LibraryLayoutMode;
   theme: ThemeMode;
   tags: Tag[];
   backgroundUrl: string;
@@ -1449,7 +1439,6 @@ function SettingsView({
   usesCustomBackground: boolean;
   backgroundStatus: string;
   accentPalette: AccentPalette;
-  onLayoutChange: (layout: LibraryLayoutMode) => void;
   onThemeChange: (theme: ThemeMode) => void;
   onBackgroundChange: (file: File) => Promise<void>;
   onResetBackground: () => Promise<void>;
@@ -1515,7 +1504,7 @@ function SettingsView({
       </div>
       <div className="tool-panel">
         <h2>Settings</h2>
-        <p className="panel-copy">Tune the glass surface and choose how recipe details open.</p>
+        <p className="panel-copy">Choose the glass tone that feels most at home in your kitchen.</p>
         <section className="form-section">
           <h3>Glass tone</h3>
           <SegmentedControl
@@ -1526,18 +1515,6 @@ function SettingsView({
               { value: "dark", label: "Moonlight", icon: <Moon size={16} /> }
             ]}
             onChange={onThemeChange}
-          />
-        </section>
-        <section className="form-section">
-          <h3>Library layout</h3>
-          <SegmentedControl
-            label="Recipe detail layout"
-            value={layout}
-            options={[
-              { value: "split", label: "Split", icon: <PanelRightOpen size={16} /> },
-              { value: "modal", label: "Modal", icon: <Eye size={16} /> }
-            ]}
-            onChange={onLayoutChange}
           />
         </section>
       </div>
